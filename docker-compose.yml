@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # SQL Server Database
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: master-admin-erp-db
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=YourStrong@Passw0rd
+      - MSSQL_PID=Express
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+      - ./database:/docker-entrypoint-initdb.d
+    networks:
+      - erp-network
+    restart: unless-stopped
+
+  # Backend API
+  api:
+    build:
+      context: ./backend/MasterAdminERP.API
+      dockerfile: Dockerfile
+    container_name: master-admin-erp-api
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=MasterAdminERP;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;
+    ports:
+      - "7001:80"
+    depends_on:
+      - sqlserver
+    networks:
+      - erp-network
+    restart: unless-stopped
+
+  # Frontend React App
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: master-admin-erp-frontend
+    environment:
+      - REACT_APP_API_URL=http://localhost:7001/api
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+    networks:
+      - erp-network
+    restart: unless-stopped
+
+volumes:
+  sqlserver_data:
+
+networks:
+  erp-network:
+    driver: bridge
